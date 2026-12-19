@@ -17,6 +17,8 @@ export type Game = {
   lastPeriodType: string | null;
   // The primary model's official forecast; null until the game enters the forecast window.
   pHomeWin: number | null;
+  // Not final 3.5 hours after puck drop, when even a shootout would be over.
+  awaitingFinal: boolean;
 };
 
 export type Tonight = {
@@ -45,6 +47,7 @@ type GameRow = {
   last_period_type: string | null;
   p_home_win: number | null;
   started_long_ago: boolean;
+  started_hours_ago: boolean;
 };
 
 export async function getTonight(): Promise<Tonight> {
@@ -57,7 +60,8 @@ export async function getTonight(): Promise<Tonight> {
     select g.game_id, g.game_date::text as game_date, g.start_time_utc, g.game_state, g.home_team_id, g.away_team_id,
            h.abbrev as home_abbrev, v.abbrev as away_abbrev,
            g.home_score, g.away_score, g.last_period_type, o.p_home_win,
-           g.start_time_utc < now() - interval '6 hours' as started_long_ago
+           g.start_time_utc < now() - interval '6 hours' as started_long_ago,
+           g.start_time_utc < now() - interval '3 hours 30 minutes' as started_hours_ago
     from games g
     join teams h on h.team_id = g.home_team_id
     join teams v on v.team_id = g.away_team_id
@@ -101,6 +105,7 @@ export async function getTonight(): Promise<Tonight> {
     awayScore: r.away_score,
     lastPeriodType: r.last_period_type,
     pHomeWin: r.p_home_win,
+    awaitingFinal: !FINAL_STATES.has(r.game_state) && r.started_hours_ago,
   }));
 
   const finals = games.filter((g) => FINAL_STATES.has(g.state));
@@ -110,7 +115,7 @@ export async function getTonight(): Promise<Tonight> {
   );
 
   // A game 6+ hours past puck drop can't still be live; if it isn't marked final, the
-  // schedule data is stale (the daily job hasn't run), so it's left out rather than shown as upcoming.
+  // schedule data is stale (no score refresh has run), so it's left out rather than shown as upcoming.
   const upcoming = games.filter((g, i) => !FINAL_STATES.has(g.state) && !rows[i].started_long_ago);
 
   return {

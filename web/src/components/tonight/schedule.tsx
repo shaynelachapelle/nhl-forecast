@@ -48,7 +48,9 @@ function GameRow({ game: g, zone }: { game: Game; zone: string }) {
   const homeFavored = split ? split.home >= split.away : false;
   const time = formatTime(g.startTimeUtc, zone);
 
-  const status = isLive(g.state) ? (
+  const status = g.awaitingFinal ? (
+    <span>Awaiting final</span>
+  ) : isLive(g.state) ? (
     // Text first in the DOM so the tag's baseline comes from "LIVE", not the dot; the 1px lift
     // corrects Barlow rounding 1px below the neighbouring Public Sans baseline.
     <span className="inline-flex -translate-y-px flex-row-reverse items-center gap-1.5 font-num font-bold tracking-wider text-live">

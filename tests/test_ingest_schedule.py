@@ -8,6 +8,7 @@ from nhl_forecast.ingest.schedule import (
     SCHEDULE_ENDPOINT,
     fetch_schedule,
     load_schedules,
+    refresh_scores,
     week_is_complete,
 )
 from nhl_forecast.nhl_api.client import ApiResponse, NhlClient
@@ -154,3 +155,43 @@ def test_game_in_two_weeks_keeps_the_final_version(db):
     row = db.execute("select game_state, game_date from games where game_id = 2099020005")
 
     assert row.fetchone() == {"game_state": "OFF", "game_date": date(2099, 10, 8)}
+
+
+def refresh(db, payload):
+    client, requested = fake_nhl({"2099-10-19": payload})
+    return refresh_scores(db, client, TODAY), requested
+
+
+@pytest.mark.db
+def test_refresh_updates_live_games_without_storing_raw_copies(db):
+    store_week(db, week("2099-10-01", [game(2099020001, "LIVE", 1, 0)]), "2099-10-01")
+    load_schedules(db)
+    raw_before = db.execute("select count(*) as n from raw_api_responses").fetchone()["n"]
+
+    changed, requested = refresh(db, week("2099-10-19", [game(2099020001, "OFF", 3, 2)]))
+
+    row = db.execute("select game_state, home_score, home_win from games").fetchone()
+    assert requested == ["2099-10-19"]
+    assert changed == 1
+    assert row == {"game_state": "OFF", "home_score": 3, "home_win": True}
+    assert db.execute("select count(*) as n from raw_api_responses").fetchone()["n"] == raw_before
+    assert refresh(db, week("2099-10-19", [game(2099020001, "OFF", 3, 2)]))[0] == 0
+
+
+@pytest.mark.db
+def test_refresh_never_moves_a_final_back_to_live(db):
+    store_week(db, week("2099-10-01", [game(2099020001, "OFF", 3, 2)]), "2099-10-01")
+    load_schedules(db)
+
+    changed, _ = refresh(db, week("2099-10-19", [game(2099020001, "LIVE", 1, 0)]))
+
+    assert changed == 0
+    assert db.execute("select game_state from games").fetchone()["game_state"] == "OFF"
+
+
+@pytest.mark.db
+def test_refresh_ignores_games_it_does_not_know(db):
+    changed, _ = refresh(db, week("2099-10-19", [game(2099020099, "FUT")]))
+
+    assert changed == 0
+    assert db.execute("select count(*) as n from games").fetchone()["n"] == 0

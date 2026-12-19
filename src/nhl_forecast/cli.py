@@ -13,7 +13,7 @@ from nhl_forecast.eval.backtest import load_dataset, run_backtest
 from nhl_forecast.eval.freeze import ELO_V1, MODELS, format_final_test, run_final_test
 from nhl_forecast.eval.freeze import freeze_elo as freeze_model
 from nhl_forecast.ingest.schedule import fetch_schedule as fetch_season_schedule
-from nhl_forecast.ingest.schedule import fetch_seasons, load_schedules
+from nhl_forecast.ingest.schedule import fetch_seasons, load_schedules, refresh_scores
 from nhl_forecast.ingest.standings import fetch_standings as fetch_season_standings
 from nhl_forecast.ingest.standings import load_team_seasons
 from nhl_forecast.ingest.validate import format_report, validate_games
@@ -161,6 +161,15 @@ def daily() -> None:
     if not report.ok:
         typer.echo(format_report(report))
         raise typer.Exit(1)
+
+
+@app.command()
+def update_scores() -> None:
+    """Refresh game states and scores only; what the scores workflow runs."""
+    today = datetime.now(UTC).date()
+    with recorded_run("scores"), connect(autocommit=True) as conn, NhlClient() as client:
+        changed = refresh_scores(conn, client, today)
+    typer.echo(f"{changed} games updated")
 
 
 @app.command("score-live")

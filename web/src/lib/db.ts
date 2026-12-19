@@ -28,3 +28,8 @@ export function db(): Sql {
   }
   return cache.sql;
 }
+
+// The model the site shows: whichever is marked primary. A fragment to nest in other queries.
+export function primaryModel() {
+  return db()`(select version from model_versions where status = 'primary' order by created_at desc limit 1)`;
+}

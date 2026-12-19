@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import { db } from "@/lib/db";
+import { db, primaryModel } from "@/lib/db";
 
 export type Game = {
   gameId: number;
@@ -54,9 +54,6 @@ export async function getTonight(): Promise<Tonight> {
 
   // Games from the last 30 hours (recent results) through the next 60 (two evenings ahead).
   const rows = await sql<GameRow[]>`
-    with primary_model as (
-      select version from model_versions where status = 'primary' order by created_at desc limit 1
-    )
     select g.game_id, g.game_date::text as game_date, g.start_time_utc, g.game_state, g.home_team_id, g.away_team_id,
            h.abbrev as home_abbrev, v.abbrev as away_abbrev,
            g.home_score, g.away_score, g.last_period_type, o.p_home_win,
@@ -65,7 +62,7 @@ export async function getTonight(): Promise<Tonight> {
     join teams h on h.team_id = g.home_team_id
     join teams v on v.team_id = g.away_team_id
     left join official_predictions o
-      on o.game_id = g.game_id and o.model_version = (select version from primary_model)
+      on o.game_id = g.game_id and o.model_version = ${primaryModel()}
     where g.game_type in (2, 3)
       and g.start_time_utc >= now() - interval '30 hours'
       and g.start_time_utc < now() + interval '60 hours'
@@ -75,17 +72,14 @@ export async function getTonight(): Promise<Tonight> {
   const [status] = await sql<
     { updated_at: Date | null; stale: boolean; games: number; correct: number }[]
   >`
-    with primary_model as (
-      select version from model_versions where status = 'primary' order by created_at desc limit 1
-    ),
-    last_run as (
+    with last_run as (
       select max(finished_at) as finished_at from job_runs
       where job = 'daily' and status in ('ok', 'validation_failed')
     ),
     scored as (
       select (o.p_home_win >= 0.5) = g.home_win as correct
       from official_predictions o join games g using (game_id)
-      where o.model_version = (select version from primary_model) and g.home_win is not null
+      where o.model_version = ${primaryModel()} and g.home_win is not null
     )
     select l.finished_at as updated_at,
            coalesce(l.finished_at < now() - interval '26 hours', true) as stale,

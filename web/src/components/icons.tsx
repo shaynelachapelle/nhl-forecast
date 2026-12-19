@@ -1,5 +1,13 @@
 // Shape and weight tell these apart, not color: a filled check and an outlined cross.
 
+export function CallMark({ called, className = "" }: { called: boolean; className?: string }) {
+  return called ? (
+    <CalledItIcon className={`size-4 text-foreground ${className}`} />
+  ) : (
+    <MissedIcon className={`size-4 text-muted-foreground ${className}`} />
+  );
+}
+
 export function CalledItIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" className={className} role="img" aria-label="Called it">

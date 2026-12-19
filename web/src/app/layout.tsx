@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Barlow_Semi_Condensed, Newsreader, Public_Sans } from "next/font/google";
+import { SiteHeader, SiteTabBar } from "@/components/site-nav";
 import "./globals.css";
 
 const newsreader = Newsreader({
@@ -30,7 +31,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${newsreader.variable} ${publicSans.variable} ${barlow.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      {/* Room for the phone tab bar (about 3.5rem) plus the iPhone home-indicator inset. */}
+      <body className="flex min-h-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+        <SiteHeader />
+        {children}
+        <SiteTabBar />
+      </body>
     </html>
   );
 }

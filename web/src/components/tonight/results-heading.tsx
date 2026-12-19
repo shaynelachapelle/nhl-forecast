@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { gameDateWeekday } from "@/lib/dates";
 import { dayKey, useTimeZone } from "@/lib/use-time-zone";
 
 const subscribe = () => () => {};
@@ -17,8 +18,5 @@ export function ResultsHeading({ date }: { date: string | null }) {
 
   if (!date) return <>Latest results</>;
   if (date === today) return <>Today&apos;s results</>;
-  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(
-    new Date(`${date}T12:00:00Z`),
-  );
-  return <>{weekday}&apos;s results</>;
+  return <>{gameDateWeekday(date)}&apos;s results</>;
 }

@@ -110,6 +110,32 @@ export const TEAMS: ReadonlyMap<number, Team> = new Map(
   ]),
 );
 
+export type ThemeColors = { light: string; dark: string };
+
+// Below this contrast, two teams' colors read as the same on a bar (e.g. two reds).
+const CLASH_CONTRAST = 1.5;
+
+// The clash rule: when both teams' colors look alike, the away team switches to its
+// secondary color, or failing that to a lighter tint of its own.
+export function matchupColors(
+  homeId: number,
+  awayId: number,
+): { home: ThemeColors; away: ThemeColors } {
+  const home = team(homeId);
+  const away = team(awayId);
+  const awayColor = (theme: "light" | "dark"): string => {
+    const h = home.display[theme];
+    const a = away.display[theme];
+    if (contrast(h, a) >= CLASH_CONTRAST) return a;
+    const alt = away.secondary;
+    if (contrast(alt, SURFACE[theme]) >= MIN_CONTRAST && contrast(alt, h) >= CLASH_CONTRAST) {
+      return alt;
+    }
+    return mix(a, "#FFFFFF", 0.5);
+  };
+  return { home: home.display, away: { light: awayColor("light"), dark: awayColor("dark") } };
+}
+
 const UNKNOWN_COLOR = { light: "#5A6879", dark: "#96A3B4" };
 
 // A team the map doesn't know yet (eg. an expansion team) still renders, in neutral grey.

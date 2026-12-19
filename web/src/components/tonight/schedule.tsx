@@ -5,6 +5,7 @@ import { isLive, label, split as splitOf } from "@/lib/forecast";
 import { matchupColors, team } from "@/lib/teams";
 import { dayKey, dayLabel, formatTime, useTimeZone } from "@/lib/use-time-zone";
 import { cn } from "@/lib/utils";
+import { SectionHeading } from "@/components/section-heading";
 import { TeamLink } from "@/components/team-link";
 import { ProbabilityBar, TeamStripe } from "./probability-bar";
 
@@ -27,9 +28,7 @@ export function Schedule({ games }: { games: Game[] }) {
     <div className="flex flex-col gap-6">
       {days.map((day) => (
         <section key={day.key} aria-label={day.label}>
-          <h2 className="border-b border-border pb-1 font-num text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            {day.label}
-          </h2>
+          <SectionHeading>{day.label}</SectionHeading>
           <ul>
             {day.games.map((g) => (
               <GameRow key={g.gameId} game={g} zone={zone} />

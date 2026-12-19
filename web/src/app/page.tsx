@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SectionHeading } from "@/components/section-heading";
 import { Results } from "@/components/tonight/results";
 import { ResultsHeading } from "@/components/tonight/results-heading";
 import { Schedule } from "@/components/tonight/schedule";
@@ -11,9 +12,6 @@ export default async function Home() {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:py-12">
       <header className="flex flex-col gap-1">
-        <p className="font-num text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-          NHL Forecast
-        </p>
         <h1 className="font-heading text-3xl font-semibold text-balance md:text-4xl">
           Who wins tonight
         </h1>
@@ -41,9 +39,9 @@ export default async function Home() {
         <Schedule games={upcoming} />
         <aside className="flex flex-col gap-6 lg:border-l lg:border-border lg:pl-6">
           <section className="flex flex-col gap-2">
-            <h2 className="border-b border-border pb-1 font-num text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            <SectionHeading>
               <ResultsHeading date={resultsDate} />
-            </h2>
+            </SectionHeading>
             <Results games={results} />
           </section>
           {record.games > 0 && (

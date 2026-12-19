@@ -14,10 +14,20 @@ export function band(favoritePercent: number): "Toss-up" | "Lean" | "Favored" | 
   return "Strong";
 }
 
+// The team the forecast favors (home on an exact 50–50) and its percent.
+export function favorite(s: Split): { side: "home" | "away"; percent: number } {
+  return s.home >= s.away ? { side: "home", percent: s.home } : { side: "away", percent: s.away };
+}
+
 export function label(s: Split, homeAbbrev: string, awayAbbrev: string): string {
-  const homeFavored = s.home >= s.away;
-  const b = band(homeFavored ? s.home : s.away);
-  return b === "Toss-up" ? b : `${b} ${homeFavored ? homeAbbrev : awayAbbrev}`;
+  const fav = favorite(s);
+  const b = band(fav.percent);
+  return b === "Toss-up" ? b : `${b} ${fav.side === "home" ? homeAbbrev : awayAbbrev}`;
+}
+
+// "OT" or "SO" for games decided after regulation, otherwise empty.
+export function finalSuffix(lastPeriodType: string | null): string {
+  return lastPeriodType === "OT" || lastPeriodType === "SO" ? lastPeriodType : "";
 }
 
 export function isLive(state: string): boolean {

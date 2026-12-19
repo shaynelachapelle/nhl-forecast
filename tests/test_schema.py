@@ -156,8 +156,8 @@ def test_website_role_sessions_are_read_only(db):
     assert "default_transaction_read_only=on" in row["setconfig"]
 
 
-def test_only_the_owner_can_trigger_the_daily_workflow(db):
-    fn = "ops.dispatch_daily_workflow()"
+@pytest.mark.parametrize("fn", ["ops.dispatch_daily_workflow()", "ops.dispatch_workflow(text)"])
+def test_only_the_owner_can_trigger_workflows(db, fn):
     for role in ("anon", "authenticated", "web_reader", "public"):
         row = db.execute(
             "select has_function_privilege(%s, %s, 'execute') as ok", (role, fn)

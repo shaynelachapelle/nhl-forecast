@@ -1,6 +1,6 @@
 import logging
 from dataclasses import asdict, dataclass, fields
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import psycopg
@@ -161,3 +161,27 @@ def load_schedules(conn: psycopg.Connection) -> LoadSummary:
         summary.teams_changed,
     )
     return summary
+
+
+_FINALS = ", ".join(f"'{s}'" for s in sorted(FINAL_STATES))
+_NEW_VALUES = ", ".join(f"%({c})s" for c in _GAME_COMPARED)
+
+# A final game is never moved back to live, in case the API serves an older cached copy.
+SCORE_REFRESH = f"""
+    update games
+    set ({", ".join(_GAME_COMPARED)}) = row({_NEW_VALUES})
+    where game_id = %(game_id)s
+      and ({", ".join(_GAME_COMPARED)}) is distinct from ({_NEW_VALUES})
+      and not (game_state in ({_FINALS}) and %(game_state)s not in ({_FINALS}))
+"""
+
+
+def refresh_scores(conn: psycopg.Connection, client: NhlClient, today: date) -> int:
+    """Update known games from yesterday through the next six days, without a raw copy."""
+    path = {"date": (today - timedelta(days=1)).isoformat()}
+    week = parse_schedule_week(client.get_json("nhl_web", SCHEDULE_ENDPOINT, path=path).payload)
+    with conn.transaction(), conn.cursor() as cur:
+        cur.executemany(SCORE_REFRESH, [asdict(g) for g in week.games])
+        changed = cur.rowcount
+    log.info("refreshed %d games, %d changed", len(week.games), changed)
+    return changed

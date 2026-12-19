@@ -29,6 +29,7 @@ uv run nhl-forecast validate-games                 # exits 1 on any failed check
 uv run nhl-forecast backtest-elo                   # tune Elo variants; never loads 2025-26
 uv run nhl-forecast freeze-elo --version elo-v1    # register a model; needs a clean git tree
 uv run nhl-forecast daily                          # what the scheduled job runs
+uv run nhl-forecast update-scores                  # refresh game states and scores only (scores workflow)
 uv run nhl-forecast score-live                     # live scorecard per model
 uv run python scripts/make_elo_figures.py          # writes reports/figures/
 ```
@@ -72,6 +73,8 @@ The site reads the database as the read-only `web_reader` role. Next.js here is 
 
 - `.github/workflows/daily.yml` runs the job, using the `production` environment secret `DATABASE_URL`. Validation failures still write predictions, then fail the run.
 - Prod's pg_cron triggers it through GitHub's API at 09:17 and 15:47 UTC, since GitHub starts scheduled runs late. It needs the Vault secret `github_dispatch_token` (fine-grained, this repo, Actions read/write; it expires). The workflow's own schedule (09:17, 13:17, 15:47, 19:17) is the backup. Check `job_runs.started_at` for when runs really started, and `net._http_response` for the dispatch calls.
+- `.github/workflows/scores.yml` runs `update-scores`, dispatched by pg_cron (`dispatch-scores`) every 10 minutes while a game is on or about to start. It updates known games only, stores no raw copy (about 0.5 GB a season otherwise) and never moves a final back to live; the daily job stays the source for raw responses and new games. Runs log to `job_runs` as job `scores`.
+- The website shows "Awaiting final" for a game not final 3.5 hours after puck drop.
 - GitHub pauses scheduled workflows after 60 days without a commit; re-enable from the Actions tab.
 - `/v1/partner-game/{CA|US}/now` returns in-game odds once a game starts; use `lastUpdatedUTC` to keep pre-game snapshots.
 

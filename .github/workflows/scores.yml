@@ -1,0 +1,27 @@
+name: scores
+
+# Triggered only by prod pg_cron (ops.dispatch_workflow), as GitHub starts scheduled runs late.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scores
+  cancel-in-progress: false
+
+jobs:
+  scores:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --no-dev
+      - run: uv run nhl-forecast update-scores
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

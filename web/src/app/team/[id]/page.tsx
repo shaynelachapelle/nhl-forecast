@@ -7,10 +7,13 @@ import { RatingChart } from "@/components/team/rating-chart";
 import { CompactSchedule } from "@/components/tonight/schedule";
 import { countCalled } from "@/lib/forecast";
 import { getTeamIds, getTeamPage } from "@/lib/team";
-import { team, themeVars } from "@/lib/teams";
+import { TEAMS, team, themeVars } from "@/lib/teams";
 
+// Cache Components rejects an empty list; CI builds against an empty database, so fall back to
+// one known id (which renders the 404).
 export async function generateStaticParams() {
-  return (await getTeamIds()).map((id) => ({ id: String(id) }));
+  const ids = await getTeamIds();
+  return (ids.length > 0 ? ids : [...TEAMS.keys()].slice(0, 1)).map((id) => ({ id: String(id) }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/team/[id]">): Promise<Metadata> {

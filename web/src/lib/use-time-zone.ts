@@ -20,6 +20,18 @@ export function formatTime(iso: string, timeZone: string): string {
   );
 }
 
+// "Sat, Dec 20, 7:00 PM"
+export function formatDayTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(iso));
+}
+
 export function zoneName(iso: string, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(
     new Date(iso),

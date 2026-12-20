@@ -29,6 +29,12 @@ export const DEFINITIONS = {
     short:
       "Whether the forecasts mean what they say: of games where we gave the favorite about 60%, the favorite should win about 60% of the time.",
   },
+  rating: {
+    term: "Rating",
+    question: "What is the rating?",
+    short:
+      "An Elo rating of how strong the team is, updated after every game: wins raise it, losses lower it, more so when unexpected. 1500 is league average, and the gap between two teams plus home ice sets each forecast.",
+  },
 } as const;
 
 export type DefinitionKey = keyof typeof DEFINITIONS;

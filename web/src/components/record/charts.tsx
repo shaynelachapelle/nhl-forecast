@@ -11,6 +11,7 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
+import { TooltipBox } from "@/components/chart-tooltip";
 import { type ChartConfig, ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { gameDateShort } from "@/lib/dates";
 import type { TrackRecord } from "@/lib/record";
@@ -20,14 +21,6 @@ const COIN_FLIP_LOG_LOSS = Math.LN2;
 const seasonConfig = {
   logLoss: { label: "Log loss", color: "var(--primary)" },
 } satisfies ChartConfig;
-
-function TooltipBox({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="grid gap-0.5 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md">
-      {children}
-    </div>
-  );
-}
 
 export function SeasonChart({ data }: { data: TrackRecord["season"] }) {
   const values = data.map((d) => d.logLoss);

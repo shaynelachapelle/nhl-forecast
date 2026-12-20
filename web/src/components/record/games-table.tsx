@@ -2,21 +2,18 @@
 
 import { useState } from "react";
 import { CallMark } from "@/components/icons";
+import { ShowMore, usePaged } from "@/components/show-more";
 import { TeamLink } from "@/components/team-link";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { gameDateShort } from "@/lib/dates";
-import { calledIt, favorite, finalSuffix, split as splitOf } from "@/lib/forecast";
+import { calledIt, countCalled, favorite, finalSuffix, split as splitOf } from "@/lib/forecast";
 import type { ScoredGame } from "@/lib/record";
 import { team } from "@/lib/teams";
 
 const ALL = "all";
-// Rows drawn at a time; a full season is ~1,300 games, and one team's is at most 82.
-const PAGE = 25;
 
 export function GamesTable({ games }: { games: ScoredGame[] }) {
   const [filter, setFilter] = useState(ALL);
-  const [visible, setVisible] = useState(PAGE);
 
   const teamIds = new Set(games.flatMap((g) => [g.homeTeamId, g.awayTeamId]));
   const items = [
@@ -25,11 +22,12 @@ export function GamesTable({ games }: { games: ScoredGame[] }) {
       .map((id) => ({ value: String(id), label: `${team(id).place} ${team(id).name}` }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   ];
-  const shown =
+  const filtered =
     filter === ALL
       ? games
       : games.filter((g) => String(g.homeTeamId) === filter || String(g.awayTeamId) === filter);
-  const correct = shown.filter((g) => calledIt(g.pHomeWin, g.homeScore, g.awayScore)).length;
+  const { called } = countCalled(filtered);
+  const { shown, more, reset } = usePaged(filtered);
 
   return (
     <div className="flex flex-col gap-3">
@@ -41,7 +39,7 @@ export function GamesTable({ games }: { games: ScoredGame[] }) {
             value={filter}
             onValueChange={(v) => {
               setFilter(v ?? ALL);
-              setVisible(PAGE);
+              reset();
             }}
           >
             <SelectTrigger
@@ -61,8 +59,8 @@ export function GamesTable({ games }: { games: ScoredGame[] }) {
         </div>
         <p className="text-sm text-muted-foreground">
           Called{" "}
-          <span className="font-num font-semibold text-foreground tabular-nums">{correct}</span> of{" "}
-          <span className="font-num tabular-nums">{shown.length}</span>
+          <span className="font-num font-semibold text-foreground tabular-nums">{called}</span> of{" "}
+          <span className="font-num tabular-nums">{filtered.length}</span>
         </p>
       </div>
 
@@ -80,24 +78,14 @@ export function GamesTable({ games }: { games: ScoredGame[] }) {
             </tr>
           </thead>
           <tbody>
-            {shown.slice(0, visible).map((g) => (
+            {shown.map((g) => (
               <Row key={g.gameId} game={g} />
             ))}
           </tbody>
         </table>
       </div>
 
-      {shown.length > visible && (
-        <div className="flex flex-col items-center gap-2 pt-1">
-          <Button variant="outline" size="lg" onClick={() => setVisible((v) => v + PAGE)}>
-            Show {Math.min(PAGE, shown.length - visible)} more
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            Showing <span className="font-num tabular-nums">{visible}</span> of{" "}
-            <span className="font-num tabular-nums">{shown.length}</span> games
-          </p>
-        </div>
-      )}
+      <ShowMore {...more} />
     </div>
   );
 }

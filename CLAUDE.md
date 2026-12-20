@@ -85,4 +85,4 @@ The site reads the database as the read-only `web_reader` role. Next.js here is 
 
 ## Status
 
-Done: historical ingest and validation, Elo baseline (`reports/results.md`), live daily predictions. Next: MoneyPuck benchmark capture, a web UI for current probabilities, then logistic regression / gradient boosting (rest, back-to-backs, rolling xG share, starting goalies) as shadow models. Later: season and playoff simulator with daily Cup odds.
+Done: historical ingest and validation, Elo baseline (`reports/results.md`), live daily predictions, the website (Tonight, Track record, team pages). Still to build from the design: game page, team ratings table, About and glossary. Next: MoneyPuck benchmark capture, then logistic regression / gradient boosting (rest, back-to-backs, rolling xG share, starting goalies) as shadow models. Later: season and playoff simulator with daily Cup odds.

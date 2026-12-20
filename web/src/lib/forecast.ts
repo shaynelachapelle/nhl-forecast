@@ -30,6 +30,10 @@ export function finalSuffix(lastPeriodType: string | null): string {
   return lastPeriodType === "OT" || lastPeriodType === "SO" ? lastPeriodType : "";
 }
 
+export function isFinal(state: string): boolean {
+  return state === "OFF" || state === "FINAL";
+}
+
 export function isLive(state: string): boolean {
   return state === "LIVE" || state === "CRIT";
 }
@@ -37,4 +41,18 @@ export function isLive(state: string): boolean {
 // The pick is whichever team the forecast gave at least 50%.
 export function calledIt(pHomeWin: number, homeScore: number, awayScore: number): boolean {
   return pHomeWin >= 0.5 === homeScore > awayScore;
+}
+
+type Finished = { pHomeWin: number | null; homeScore: number | null; awayScore: number | null };
+
+// Among finished games, how many had a forecast and how many of those it called.
+export function countCalled(games: Finished[]): { called: number; forecast: number } {
+  let called = 0;
+  let forecast = 0;
+  for (const g of games) {
+    if (g.pHomeWin === null) continue;
+    forecast += 1;
+    if (calledIt(g.pHomeWin, g.homeScore ?? 0, g.awayScore ?? 0)) called += 1;
+  }
+  return { called, forecast };
 }

@@ -112,6 +112,11 @@ export const TEAMS: ReadonlyMap<number, Team> = new Map(
 
 export type ThemeColors = { light: string; dark: string };
 
+// CSS variables --{name}-light and --{name}-dark, for classes like bg-(--name-light) dark:bg-(--name-dark).
+export function themeVars(name: string, colors: ThemeColors): Record<string, string> {
+  return { [`--${name}-light`]: colors.light, [`--${name}-dark`]: colors.dark };
+}
+
 // Below this contrast, two teams' colors read as the same on a bar (e.g. two reds).
 const CLASH_CONTRAST = 1.5;
 

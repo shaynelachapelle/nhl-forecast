@@ -37,7 +37,6 @@ export type GameRow = {
   game_date: string;
   start_time_utc: Date;
   game_state: string;
-  game_type: number;
   home_team_id: number;
   away_team_id: number;
   home_abbrev: string;
@@ -46,17 +45,23 @@ export type GameRow = {
   away_score: number | null;
   last_period_type: string | null;
   p_home_win: number | null;
-  started_long_ago: boolean;
+  upcoming: boolean;
   started_hours_ago: boolean;
 };
+
+// A game 6+ hours past puck drop can't still be live; if it isn't marked final, the schedule
+// data is stale (no score refresh has run), so it's left out rather than shown as upcoming.
+export function isUpcoming() {
+  return db()`(g.game_state not in ('FINAL', 'OFF') and g.start_time_utc >= now() - interval '6 hours')`;
+}
 
 // Games with team abbreviations and the primary model's forecast; add `where` and `order by`.
 export function selectGames() {
   return db()`
-    select g.game_id, g.game_date::text as game_date, g.start_time_utc, g.game_state, g.game_type, g.home_team_id, g.away_team_id,
+    select g.game_id, g.game_date::text as game_date, g.start_time_utc, g.game_state, g.home_team_id, g.away_team_id,
            h.abbrev as home_abbrev, v.abbrev as away_abbrev,
            g.home_score, g.away_score, g.last_period_type, o.p_home_win,
-           g.start_time_utc < now() - interval '6 hours' as started_long_ago,
+           ${isUpcoming()} as upcoming,
            g.start_time_utc < now() - interval '3 hours 30 minutes' as started_hours_ago
     from games g
     join teams h on h.team_id = g.home_team_id
@@ -82,12 +87,6 @@ export function toGame(r: GameRow): Game {
     pHomeWin: r.p_home_win,
     awaitingFinal: !isFinal(r.game_state) && r.started_hours_ago,
   };
-}
-
-// A game 6+ hours past puck drop can't still be live; if it isn't marked final, the schedule
-// data is stale (no score refresh has run), so it's left out rather than shown as upcoming.
-export function isUpcoming(r: GameRow): boolean {
-  return !isFinal(r.game_state) && !r.started_long_ago;
 }
 
 export async function getTonight(): Promise<Tonight> {
@@ -130,7 +129,7 @@ export async function getTonight(): Promise<Tonight> {
   );
 
   return {
-    upcoming: rows.filter(isUpcoming).map(toGame),
+    upcoming: rows.filter((r) => r.upcoming).map(toGame),
     results: finals.filter((g) => g.gameDate === resultsDate).reverse(),
     resultsDate,
     updatedAt: status?.updated_at ? status.updated_at.toISOString() : null,

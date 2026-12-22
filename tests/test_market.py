@@ -2,6 +2,7 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from nhl_forecast.eval.market import implied_probability, load_market, market_probability
+from nhl_forecast.ingest.odds import ODDS_ENDPOINT
 
 GAME = 2026020001
 
@@ -35,23 +36,25 @@ def game(db):
     return db
 
 
-def save_odds(db, region, fetched, home, away, updated="-3 hours"):
+def save_odds(db, region, fetched, home, away):
     def side(value):
         lines = [{"description": "MONEY_LINE_3_WAY", "value": 900.0, "qualifier": "Draw"}]
         if value is not None:
             lines.append({"description": "MONEY_LINE_2_WAY", "value": value, "qualifier": ""})
         return {"odds": lines}
 
-    payload = {"games": [{"gameId": GAME, "homeTeam": side(home), "awayTeam": side(away)}]}
+    game = {"gameId": GAME, "homeTeam": side(home), "awayTeam": side(away)}
+    save_payload(db, region, fetched, {"lastUpdatedUTC": "2026-10-01T00:00:00Z", "games": [game]})
+
+
+def save_payload(db, region, fetched, payload):
     db.execute(
         """
         insert into raw_api_responses
             (source, endpoint, url, params, fetched_at, http_status, payload, payload_sha256)
-        values ('nhl_web', '/v1/partner-game/{region}/now', %s, %s, now() + %s::interval, 200,
-                %s || jsonb_build_object('lastUpdatedUTC', now() + %s::interval),
-                md5(random()::text) || md5(random()::text))
+        values ('nhl_web', %s, %s, %s, now() + %s::interval, 200, %s, gen_random_uuid()::text)
         """,
-        (region, Jsonb({"region": region}), fetched, Jsonb(payload), updated),
+        (ODDS_ENDPOINT, region, Jsonb({"region": region}), fetched, Jsonb(payload)),
     )
 
 
@@ -66,9 +69,18 @@ def test_uses_the_last_odds_saved_before_puck_drop(game):
 @pytest.mark.db
 def test_ignores_odds_saved_after_puck_drop_even_if_marked_earlier(game):
     save_odds(game, "US", "-1 hour", -150, 130)
-    save_odds(game, "US", "6 hours", -100000, 7500, updated="-30 minutes")
+    save_odds(game, "US", "6 hours", -100000, 7500)
 
     assert load_market(game) == {GAME: pytest.approx(market_probability(-150, 130))}
+
+
+@pytest.mark.db
+def test_reads_a_real_saved_response(game, load_fixture):
+    payload = load_fixture("web_odds_2026-12-22.json")
+    payload["games"][0]["gameId"] = GAME
+    save_payload(game, "US", "-1 hour", payload)
+
+    assert load_market(game) == {GAME: pytest.approx(market_probability(-238, 195))}
 
 
 @pytest.mark.db

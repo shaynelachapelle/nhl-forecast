@@ -98,7 +98,6 @@ Added the betting market to the live scorecard: the average of DraftKings' and F
 | Market | 0.6746 | 0.2406 | 61.8% |
 | elo-v1 | 0.6879 | 0.2472 | 54.4% |
 
-- Market vs elo-v1: -0.0133 log loss (95% CI about -0.026 to -0.001). Probably better, but close to the limit of what 241 games can show.
+- Market vs elo-v1: -0.0133 log loss (95% CI about -0.026 to -0.001). Probably better, but the interval barely excludes zero.
 - This gap is the target for the next models. The market also knows injuries and starting goalies, which Elo does not.
 - 66 of 307 games had no pre-game odds: the feed still showed the previous day at the morning runs. The scores job now also saves odds just before games start.
-- MoneyPuck's win probabilities were considered first, but collecting them needs their approval.

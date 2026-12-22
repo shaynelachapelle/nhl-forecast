@@ -1,7 +1,8 @@
-import numpy as np
+from statistics import fmean
+
 import psycopg
 
-_MONEYLINE = '$.{side}Team.odds[*] ? (@.description == "MONEY_LINE_2_WAY").value'
+from nhl_forecast.ingest.odds import ODDS_ENDPOINT
 
 
 def implied_probability(odds: float) -> float:
@@ -19,24 +20,21 @@ def load_market(conn: psycopg.Connection) -> dict[int, float]:
     # The payload's lastUpdatedUTC can predate puck drop on in-game odds, so only fetched_at counts.
     rows = conn.execute(
         """
-        with odds as (
-            select r.params->>'region' as region, r.fetched_at, g.game_id,
-                   (jsonb_path_query_first(x, %(home)s))::float as home,
-                   (jsonb_path_query_first(x, %(away)s))::float as away
-            from raw_api_responses r
-            cross join jsonb_array_elements(r.payload->'games') x
-            join games g on g.game_id = (x->>'gameId')::bigint
-            where r.endpoint = '/v1/partner-game/{region}/now'
-              and r.fetched_at < g.start_time_utc
-        )
-        select distinct on (game_id, region) game_id, home, away
-        from odds
-        where home is not null and away is not null
-        order by game_id, region, fetched_at desc
+        select distinct on (g.game_id, r.params->>'region')
+               g.game_id, home::float as home, away::float as away
+        from raw_api_responses r
+        cross join jsonb_array_elements(r.payload->'games') x
+        cross join jsonb_path_query(
+            x, '$.homeTeam.odds[*] ? (@.description == "MONEY_LINE_2_WAY").value') home
+        cross join jsonb_path_query(
+            x, '$.awayTeam.odds[*] ? (@.description == "MONEY_LINE_2_WAY").value') away
+        join games g on g.game_id = (x->>'gameId')::bigint
+        where r.endpoint = %s and r.fetched_at < g.start_time_utc
+        order by g.game_id, r.params->>'region', r.fetched_at desc
         """,
-        {side: _MONEYLINE.format(side=side) for side in ("home", "away")},
+        (ODDS_ENDPOINT,),
     ).fetchall()
     by_game: dict[int, list[float]] = {}
     for r in rows:
         by_game.setdefault(r["game_id"], []).append(market_probability(r["home"], r["away"]))
-    return {game_id: float(np.mean(ps)) for game_id, ps in by_game.items()}
+    return {game_id: fmean(ps) for game_id, ps in by_game.items()}

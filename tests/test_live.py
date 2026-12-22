@@ -6,14 +6,8 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from nhl_forecast.eval.freeze import MODELS, hyperparams
-from nhl_forecast.jobs import live as live_job
-from nhl_forecast.jobs.live import (
-    capture_odds,
-    format_live_scores,
-    odds_due,
-    predict_upcoming,
-    score_live,
-)
+from nhl_forecast.ingest.odds import capture_odds, odds_due
+from nhl_forecast.jobs.live import format_live_scores, predict_upcoming, score_live
 from nhl_forecast.nhl_api.client import NhlClient
 
 pytestmark = pytest.mark.db
@@ -142,7 +136,7 @@ def test_market_is_a_benchmark_on_the_primarys_games_that_have_odds(live, monkey
         " last_period_type = 'REG' where game_id in (%s, 2026020005)",
         (SOON,),
     )
-    monkeypatch.setattr(live_job, "load_market", lambda conn: {SOON: 0.8, FINAL: 0.9})
+    monkeypatch.setattr("nhl_forecast.jobs.live.load_market", lambda conn: {SOON: 0.8, FINAL: 0.9})
     scores = {s.version: s for s in score_live(live)}
 
     assert scores["elo-v1"].scores.games == 2

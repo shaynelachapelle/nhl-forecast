@@ -17,7 +17,13 @@ from nhl_forecast.ingest.schedule import fetch_seasons, load_schedules, refresh_
 from nhl_forecast.ingest.standings import fetch_standings as fetch_season_standings
 from nhl_forecast.ingest.standings import load_team_seasons
 from nhl_forecast.ingest.validate import format_report, validate_games
-from nhl_forecast.jobs.live import capture_odds, format_live_scores, predict_upcoming, score_live
+from nhl_forecast.jobs.live import (
+    capture_odds,
+    format_live_scores,
+    odds_due,
+    predict_upcoming,
+    score_live,
+)
 from nhl_forecast.jobs.runs import recorded_run
 from nhl_forecast.nhl_api.client import NhlClient
 from nhl_forecast.nhl_api.parse import Season
@@ -165,10 +171,15 @@ def daily() -> None:
 
 @app.command()
 def update_scores() -> None:
-    """Refresh game states and scores only; what the scores workflow runs."""
+    """Refresh game states and scores, and save odds just before games start.
+
+    What the scores workflow runs.
+    """
     today = datetime.now(UTC).date()
     with recorded_run("scores"), connect(autocommit=True) as conn, NhlClient() as client:
         changed = refresh_scores(conn, client, today)
+        if odds_due(conn):
+            capture_odds(conn, client)
     typer.echo(f"{changed} games updated")
 
 

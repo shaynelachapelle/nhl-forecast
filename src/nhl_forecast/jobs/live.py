@@ -9,6 +9,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from nhl_forecast.eval.freeze import params_from, store_run
+from nhl_forecast.eval.market import load_market
 from nhl_forecast.eval.metrics import PairedComparison, Scores, log_losses, paired_bootstrap, score
 from nhl_forecast.ingest.raw import store_raw
 from nhl_forecast.models.elo import EloGame, run_elo
@@ -20,6 +21,8 @@ PREDICTION_WINDOW = timedelta(hours=36)
 START_BUFFER = timedelta(minutes=2)
 ODDS_ENDPOINT = "/v1/partner-game/{region}/now"
 ODDS_REGIONS = ("CA", "US")
+ODDS_WINDOW = timedelta(minutes=15)
+MARKET = "market"
 
 
 @dataclass
@@ -143,7 +146,10 @@ def _load_games(conn: psycopg.Connection) -> tuple[list[EloGame], list, dict[int
 
 
 def score_live(conn: psycopg.Connection) -> tuple[LiveScore, ...]:
-    """Score each model's official (latest pre-game) prediction on every final game."""
+    """Score each model's official (latest pre-game) prediction on every final game.
+
+    The betting market is added as a benchmark, on the primary's games that have pre-game odds.
+    """
     rows = conn.execute(
         """
         select o.model_version, m.status, o.game_id, o.p_home_win, g.home_win::int as y
@@ -160,6 +166,11 @@ def score_live(conn: psycopg.Connection) -> tuple[LiveScore, ...]:
         by_model.setdefault(r["model_version"], {})[r["game_id"]] = (r["p_home_win"], r["y"])
         status[r["model_version"]] = r["status"]
     primary = next((v for v, s in status.items() if s == "primary"), None)
+    if primary is not None:
+        market = load_market(conn)
+        games = {g: (market[g], y) for g, (_, y) in by_model[primary].items() if g in market}
+        if games:
+            by_model[MARKET], status[MARKET] = games, "benchmark"
 
     results = []
     for version, games in sorted(by_model.items(), key=lambda kv: status[kv[0]] != "primary"):
@@ -190,6 +201,15 @@ def format_live_scores(scores: tuple[LiveScore, ...]) -> str:
             f"{s.scores.brier:>8.4f}{s.scores.accuracy:>7.3f}{versus}"
         )
     return "\n".join(lines)
+
+
+def odds_due(conn: psycopg.Connection) -> bool:
+    """Whether a game is about to start, so its odds are close to final."""
+    return conn.execute(
+        "select exists (select from games where start_time_utc > now()"
+        " and start_time_utc <= now() + %s) as due",
+        (ODDS_WINDOW,),
+    ).fetchone()["due"]
 
 
 def capture_odds(conn: psycopg.Connection, client: NhlClient) -> list[str]:

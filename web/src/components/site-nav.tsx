@@ -1,18 +1,20 @@
 "use client";
 
-import { CalendarDays, ChartLine, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartLine, ListOrdered, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-// Only pages that exist get a link; Teams and About are added as they ship.
-const ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
+// Only pages that exist get a link; About is added when it ships.
+// `section` is the path prefix that marks an item current, when it isn't the href itself.
+const ITEMS: { href: string; label: string; icon: LucideIcon; section?: string }[] = [
   { href: "/", label: "Games", icon: CalendarDays },
   { href: "/record", label: "Track record", icon: ChartLine },
+  { href: "/teams", label: "Teams", icon: ListOrdered, section: "/team" },
 ];
 
-function isCurrent(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+function isCurrent(pathname: string, { href, section = href }: (typeof ITEMS)[number]): boolean {
+  return href === "/" ? pathname === "/" : pathname.startsWith(section);
 }
 
 export function SiteHeader() {
@@ -28,7 +30,7 @@ export function SiteHeader() {
         </Link>
         <ul className="hidden items-center gap-5 text-sm md:flex">
           {ITEMS.map((item) => {
-            const current = isCurrent(pathname, item.href);
+            const current = isCurrent(pathname, item);
             return (
               <li key={item.href}>
                 <Link
@@ -61,7 +63,7 @@ export function SiteTabBar() {
     >
       <ul className="grid auto-cols-fr grid-flow-col">
         {ITEMS.map((item) => {
-          const current = isCurrent(pathname, item.href);
+          const current = isCurrent(pathname, item);
           const Icon = item.icon;
           return (
             <li key={item.href}>

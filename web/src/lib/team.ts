@@ -4,9 +4,11 @@ import { type Game, type GameRow, isUpcoming, selectGames, toGame } from "@/lib/
 import { db, primaryModel } from "@/lib/db";
 import { isFinal } from "@/lib/forecast";
 
+type TeamRecord = { wins: number; losses: number; otLosses: number };
+
 export type TeamPage = {
   division: string | null;
-  record: { wins: number; losses: number; otLosses: number };
+  record: TeamRecord;
   rating: { value: number; rank: number; teams: number } | null;
   // After each game this season, oldest first.
   ratings: { date: string; rating: number }[];
@@ -15,10 +17,25 @@ export type TeamPage = {
   past: Game[];
 };
 
-type LatestRating = { teamId: number; value: number; rank: number };
+type LatestRating = {
+  teamId: number;
+  conference: string | null;
+  division: string | null;
+  rating: number;
+  rank: number;
+};
+
+export type RatedTeam = LatestRating & {
+  // Over the last 7 days; null before the season's first game.
+  change: number | null;
+  // After each game this season, oldest first.
+  trend: number[];
+  record: TeamRecord;
+  next: Game | null;
+};
 
 const UPCOMING_GAMES = 5;
-const REGULAR_SEASON = 2;
+const NO_GAMES: TeamRecord = { wins: 0, losses: 0, otLosses: 0 };
 
 const currentSeason = () => db()`(select max(season) from team_seasons)`;
 
@@ -31,12 +48,12 @@ export async function getTeamIds(): Promise<number[]> {
   return rows.map((r) => r.team_id);
 }
 
-// Every current team's latest rating, ranked; shared by all team pages.
+// Every current team's latest rating, ranked.
 export async function getLatestRatings(): Promise<LatestRating[]> {
   "use cache";
   cacheLife("live");
   return db()<LatestRating[]>`
-    select s.team_id as "teamId", r.rating_post as value,
+    select s.team_id as "teamId", s.conference, s.division, r.rating_post as rating,
            rank() over (order by r.rating_post desc)::int as rank
     from team_seasons s
     cross join lateral (
@@ -45,7 +62,79 @@ export async function getLatestRatings(): Promise<LatestRating[]> {
       order by as_of desc limit 1
     ) r
     where s.season = ${currentSeason()}
+    order by rank
   `;
+}
+
+// Every team's regular-season record.
+async function getRecords(): Promise<Record<number, TeamRecord>> {
+  "use cache";
+  cacheLife("live");
+  const rows = await db()<(TeamRecord & { teamId: number })[]>`
+    select t.team_id as "teamId",
+           count(*) filter (where t.won)::int as wins,
+           count(*) filter (where not t.won and g.last_period_type = 'REG')::int as losses,
+           count(*) filter (where not t.won and g.last_period_type is distinct from 'REG')::int
+             as "otLosses"
+    from games g
+    cross join lateral (
+      values (g.home_team_id, g.home_win), (g.away_team_id, not g.home_win)
+    ) t (team_id, won)
+    where g.season = ${currentSeason()} and g.game_type = 2 and g.home_win is not null
+    group by t.team_id
+  `;
+  return Object.fromEntries(rows.map(({ teamId, ...record }) => [teamId, record]));
+}
+
+export async function getTeamRatings(): Promise<{ teams: RatedTeam[]; through: string | null }> {
+  "use cache";
+  cacheLife("live");
+  const sql = db();
+
+  const [latest, history, records, nextGames] = await Promise.all([
+    getLatestRatings(),
+    sql<{ teamId: number; trend: number[]; weekAgo: number; through: string }[]>`
+      select r.team_id as "teamId",
+             array_agg(round(r.rating_post)::int order by r.as_of, r.game_id) as trend,
+             coalesce(
+               (array_agg(r.rating_post order by r.as_of desc, r.game_id desc)
+                 filter (where r.as_of <= now() - interval '7 days'))[1],
+               (array_agg(r.rating_pre order by r.as_of, r.game_id))[1]
+             ) as "weekAgo",
+             max(g.game_date)::text as through
+      from ratings_history r
+      join games g using (game_id)
+      where r.model_version = ${primaryModel()} and g.season = ${currentSeason()}
+      group by r.team_id
+      order by through desc
+    `,
+    getRecords(),
+    // Each team's next game.
+    sql<GameRow[]>`
+      ${selectGames()}
+      where g.game_id in (
+        select distinct on (t.team_id) g.game_id
+        from games g
+        cross join lateral (values (g.home_team_id), (g.away_team_id)) t (team_id)
+        where g.season = ${currentSeason()} and g.game_type in (2, 3) and ${isUpcoming()}
+        order by t.team_id, g.start_time_utc, g.game_id
+      )
+      order by g.start_time_utc, g.game_id
+    `,
+  ]);
+
+  const games = nextGames.map(toGame);
+  const teams = latest.map((t) => {
+    const h = history.find((r) => r.teamId === t.teamId);
+    return {
+      ...t,
+      change: h ? t.rating - h.weekAgo : null,
+      trend: h?.trend ?? [],
+      record: records[t.teamId] ?? NO_GAMES,
+      next: games.find((g) => g.homeTeamId === t.teamId || g.awayTeamId === t.teamId) ?? null,
+    };
+  });
+  return { teams, through: history[0]?.through ?? null };
 }
 
 export async function getTeamPage(teamId: number): Promise<TeamPage | null> {
@@ -53,7 +142,7 @@ export async function getTeamPage(teamId: number): Promise<TeamPage | null> {
   cacheLife("live");
   const sql = db();
 
-  const [[season], ratings, latest, games] = await Promise.all([
+  const [[season], ratings, latest, records, games] = await Promise.all([
     sql<{ division: string | null }[]>`
       select division from team_seasons where team_id = ${teamId} and season = ${currentSeason()}
     `,
@@ -66,6 +155,7 @@ export async function getTeamPage(teamId: number): Promise<TeamPage | null> {
       order by r.as_of, r.game_id
     `,
     getLatestRatings(),
+    getRecords(),
     sql<GameRow[]>`
       ${selectGames()}
       where g.season = ${currentSeason()} and g.game_type in (2, 3)
@@ -75,24 +165,20 @@ export async function getTeamPage(teamId: number): Promise<TeamPage | null> {
   ]);
   if (!season) return null;
 
-  const finished = games.filter((r) => isFinal(r.game_state));
-  const record = { wins: 0, losses: 0, otLosses: 0 };
-  for (const r of finished) {
-    if (r.game_type !== REGULAR_SEASON) continue;
-    const [ours, theirs] =
-      r.home_team_id === teamId ? [r.home_score, r.away_score] : [r.away_score, r.home_score];
-    if ((ours ?? 0) > (theirs ?? 0)) record.wins += 1;
-    else if (r.last_period_type === "REG") record.losses += 1;
-    else record.otLosses += 1;
-  }
   const mine = latest.find((r) => r.teamId === teamId);
 
   return {
     division: season.division,
-    record,
-    rating: mine ? { value: mine.value, rank: mine.rank, teams: latest.length } : null,
+    record: records[teamId] ?? NO_GAMES,
+    rating: mine ? { value: mine.rating, rank: mine.rank, teams: latest.length } : null,
     ratings,
-    upcoming: games.filter(isUpcoming).slice(0, UPCOMING_GAMES).map(toGame),
-    past: finished.map(toGame).reverse(),
+    upcoming: games
+      .filter((r) => r.upcoming)
+      .slice(0, UPCOMING_GAMES)
+      .map(toGame),
+    past: games
+      .filter((r) => isFinal(r.game_state))
+      .map(toGame)
+      .reverse(),
   };
 }

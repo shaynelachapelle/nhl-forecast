@@ -6,7 +6,7 @@ import { TeamLink } from "@/components/team-link";
 import { STRIPE_HOVER_ROOM, TeamStripe } from "@/components/team-stripe";
 import type { Game } from "@/lib/data";
 import { gameDateShort } from "@/lib/dates";
-import { calledIt, finalSuffix, split } from "@/lib/forecast";
+import { calledIt, finalSuffix, fromSide } from "@/lib/forecast";
 import { team } from "@/lib/teams";
 import { cn } from "@/lib/utils";
 
@@ -45,12 +45,10 @@ export function PastGames({ teamId, games }: { teamId: number; games: Game[] }) 
 }
 
 function Row({ teamId, game: g }: { teamId: number; game: Game }) {
-  const atHome = g.homeTeamId === teamId;
-  const opponent = atHome ? team(g.awayTeamId, g.awayAbbrev) : team(g.homeTeamId, g.homeAbbrev);
+  const { atHome, place, opponent, chance } = fromSide(g, teamId);
   const homeScore = g.homeScore ?? 0;
   const awayScore = g.awayScore ?? 0;
   const [ours, theirs] = atHome ? [homeScore, awayScore] : [awayScore, homeScore];
-  const chance = g.pHomeWin === null ? null : split(g.pHomeWin)[atHome ? "home" : "away"];
   const suffix = finalSuffix(g.lastPeriodType);
 
   return (
@@ -59,7 +57,7 @@ function Row({ teamId, game: g }: { teamId: number; game: Game }) {
         {gameDateShort(g.gameDate)}
       </td>
       <td className="py-2 pr-3 whitespace-nowrap">
-        <span className="mr-1 text-muted-foreground">{atHome ? "vs" : "at"}</span>
+        <span className="mr-1 text-muted-foreground">{place}</span>
         <TeamLink
           teamId={opponent.id}
           hover="stripe"

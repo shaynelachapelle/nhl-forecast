@@ -1,9 +1,26 @@
+import type { Game } from "@/lib/data";
+import { type Team, team } from "@/lib/teams";
+
 export type Split = { home: number; away: number };
 
 // Whole percents that always add up to 100.
 export function split(pHomeWin: number): Split {
   const home = Math.round(pHomeWin * 100);
   return { home, away: 100 - home };
+}
+
+// A game as one of its teams sees it; the chance is that team's own, whichever side is favored.
+export function fromSide(
+  g: Game,
+  teamId: number,
+): { atHome: boolean; place: "vs" | "at"; opponent: Team; chance: number | null } {
+  const atHome = g.homeTeamId === teamId;
+  return {
+    atHome,
+    place: atHome ? "vs" : "at",
+    opponent: atHome ? team(g.awayTeamId, g.awayAbbrev) : team(g.homeTeamId, g.homeAbbrev),
+    chance: g.pHomeWin === null ? null : split(g.pHomeWin)[atHome ? "home" : "away"],
+  };
 }
 
 // Bands are tuned to hockey, where most games sit between 40% and 65%.

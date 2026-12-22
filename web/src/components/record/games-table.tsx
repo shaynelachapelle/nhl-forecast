@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CallMark } from "@/components/icons";
 import { ShowMore, usePaged } from "@/components/show-more";
 import { TeamLink } from "@/components/team-link";
+import { STRIPE_HOVER_ROOM, TeamStripe } from "@/components/team-stripe";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { gameDateShort } from "@/lib/dates";
 import { calledIt, countCalled, favorite, finalSuffix, split as splitOf } from "@/lib/forecast";
@@ -94,6 +95,7 @@ function Row({ game: g }: { game: ScoredGame }) {
   const home = { ...team(g.homeTeamId, g.homeAbbrev), score: g.homeScore };
   const away = { ...team(g.awayTeamId, g.awayAbbrev), score: g.awayScore };
   const fav = favorite(splitOf(g.pHomeWin));
+  const pick = fav.side === "home" ? home : away;
   const [winner, loser] = home.score > away.score ? [home, away] : [away, home];
   const suffix = finalSuffix(g.lastPeriodType);
 
@@ -103,17 +105,25 @@ function Row({ game: g }: { game: ScoredGame }) {
         {gameDateShort(g.gameDate)}
       </td>
       <td className="py-2 pr-3 font-num font-semibold whitespace-nowrap">
-        <TeamLink teamId={away.id}>{away.abbrev}</TeamLink>
+        <TeamLink teamId={away.id} hover="stripe" className={STRIPE_HOVER_ROOM}>
+          <TeamStripe {...away.display} />
+          {away.abbrev}
+        </TeamLink>
         <span className="mx-1 font-sans font-normal text-muted-foreground">at</span>
-        <TeamLink teamId={home.id}>{home.abbrev}</TeamLink>
+        <TeamLink teamId={home.id} hover="stripe" className={STRIPE_HOVER_ROOM}>
+          <TeamStripe {...home.display} />
+          {home.abbrev}
+        </TeamLink>
       </td>
       <td className="py-2 pr-3 whitespace-nowrap">
         <span className="font-num font-semibold">
-          {fav.side === "home" ? home.abbrev : away.abbrev}
+          <TeamStripe {...pick.display} />
+          {pick.abbrev}
         </span>{" "}
         <span className="font-num tabular-nums">{fav.percent}%</span>
       </td>
       <td className="py-2 pr-3 font-num whitespace-nowrap tabular-nums">
+        <TeamStripe {...winner.display} />
         {winner.abbrev} {winner.score}–{loser.score}
         {suffix && <span className="text-muted-foreground"> {suffix}</span>}
       </td>

@@ -13,7 +13,7 @@ export default async function Home() {
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:py-12">
       <header className="flex flex-col gap-1">
         <h1 className="font-heading text-3xl font-semibold text-balance md:text-4xl">
-          Who wins tonight
+          Who wins next
         </h1>
         <p className="text-sm text-muted-foreground">
           {updatedAt ? (

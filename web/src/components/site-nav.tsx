@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 // Only pages that exist get a link; Teams and About are added as they ship.
 const ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/", label: "Tonight", icon: CalendarDays },
+  { href: "/", label: "Games", icon: CalendarDays },
   { href: "/record", label: "Track record", icon: ChartLine },
 ];
 

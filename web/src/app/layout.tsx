@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Barlow_Semi_Condensed, Newsreader, Public_Sans } from "next/font/google";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { SiteHeader, SiteTabBar } from "@/components/site-nav";
 import "./globals.css";
 
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteHeader />
         {children}
         <SiteTabBar />
+        <AutoRefresh />
       </body>
     </html>
   );

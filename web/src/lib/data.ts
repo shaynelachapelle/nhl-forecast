@@ -92,7 +92,7 @@ export function isUpcoming(r: GameRow): boolean {
 
 export async function getTonight(): Promise<Tonight> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("live");
   const sql = db();
 
   // Games from the last 30 hours (recent results) through the next 60 (two evenings ahead).

@@ -34,7 +34,7 @@ export async function getTeamIds(): Promise<number[]> {
 // Every current team's latest rating, ranked; shared by all team pages.
 export async function getLatestRatings(): Promise<LatestRating[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("live");
   return db()<LatestRating[]>`
     select s.team_id as "teamId", r.rating_post as value,
            rank() over (order by r.rating_post desc)::int as rank
@@ -50,7 +50,7 @@ export async function getLatestRatings(): Promise<LatestRating[]> {
 
 export async function getTeamPage(teamId: number): Promise<TeamPage | null> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("live");
   const sql = db();
 
   const [[season], ratings, latest, games] = await Promise.all([

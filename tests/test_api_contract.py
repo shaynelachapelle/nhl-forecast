@@ -31,6 +31,18 @@ def test_schedule_game_fields(load_fixture):
     assert game["gameOutcome"]["lastPeriodType"] in {"REG", "OT", "SO"}
 
 
+def test_odds_have_a_two_way_moneyline_for_both_teams(load_fixture):
+    games = load_fixture("web_odds_2026-12-22.json")["games"]
+    assert games
+    for game in games:
+        assert isinstance(game["gameId"], int)
+        for side in ("homeTeam", "awayTeam"):
+            values = [
+                o["value"] for o in game[side]["odds"] if o["description"] == "MONEY_LINE_2_WAY"
+            ]
+            assert len(values) == 1 and abs(values[0]) >= 100
+
+
 def test_utah_has_two_team_ids_and_a_new_franchise(load_fixture):
     """Why rating_lineage exists: neither abbrev nor franchise id links UTA to ARI."""
     teams = {t["id"]: t for t in load_fixture("stats_team.json")["data"]}

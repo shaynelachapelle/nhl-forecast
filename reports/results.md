@@ -88,3 +88,16 @@ The score is flat around the chosen settings and depends far more on K than on H
 - The first official predictions were written at 01:28 UTC on 2026-11-09 by a manual workflow run: 3 games, NYR @ EDM, PHI @ VAN and NYI @ SJS, each predicted by elo-v1 (primary) and elo-margin-v1 (shadow).
 - The live record starts here. The 278 regular-season games already played in 2026-27, and PIT @ ANA (already under way at the time of the run), have no official prediction.
 - From now on, the GitHub Actions workflow runs at 14:00 and 16:00 UTC, capturing CA and US betting odds on each run.
+
+### Benchmark: betting market (2026-12-22)
+
+Added the betting market to the live scorecard: the average of DraftKings' and FanDuel's last odds saved before puck drop, with the bookmaker's cut removed. First 241 final games with both odds and an elo-v1 prediction (2026-11-09 to 2026-12-21):
+
+| | Log loss | Brier | Accuracy |
+|---|---|---|---|
+| Market | 0.6746 | 0.2406 | 61.8% |
+| elo-v1 | 0.6879 | 0.2472 | 54.4% |
+
+- Market vs elo-v1: -0.0133 log loss (95% CI about -0.026 to -0.001). Probably better, but the interval barely excludes zero.
+- This gap is the target for the next models. The market also knows injuries and starting goalies, which Elo does not.
+- 66 of 307 games had no pre-game odds: the feed still showed the previous day at the morning runs. The scores job now also saves odds just before games start.

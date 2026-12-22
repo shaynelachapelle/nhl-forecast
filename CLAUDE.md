@@ -29,7 +29,7 @@ uv run nhl-forecast validate-games                 # exits 1 on any failed check
 uv run nhl-forecast backtest-elo                   # tune Elo variants; never loads 2025-26
 uv run nhl-forecast freeze-elo --version elo-v1    # register a model; needs a clean git tree
 uv run nhl-forecast daily                          # what the scheduled job runs
-uv run nhl-forecast update-scores                  # refresh game states and scores only (scores workflow)
+uv run nhl-forecast update-scores                  # refresh states and scores; odds just before games (scores workflow)
 uv run nhl-forecast score-live                     # live scorecard per model
 uv run python scripts/make_elo_figures.py          # writes reports/figures/
 ```
@@ -53,6 +53,7 @@ The site reads the database as the read-only `web_reader` role. Next.js here is 
 - **Elo has no stored state.** `run_elo` replays every game from 2015-16 in start-time order on each run (well under a second). `ratings_history` and `backtest_predictions` are outputs, rebuilt freely; nothing reads ratings back.
 - **Models:** `MODELS` in `eval/freeze.py` defines each model's settings for registration only. After `freeze-elo`, the `model_versions` row is what counts: `daily` predicts with every `primary` and `shadow` model, using the hyperparameters stored there.
 - **Live:** `jobs/live.py` predicts games starting in the next 36 hours and skips a game if its probability is unchanged since that model's last prediction. Scoring uses each model's latest prediction made before puck drop.
+- **Market benchmark:** `eval/market.py` averages each bookmaker's last pre-game moneyline, bookmaker's cut removed, straight from `raw_api_responses`. `score_live` lists it as `market`; it is never a candidate for primary.
 - **Evaluation:** `eval/backtest.py` loads only final games through 2024-25. Compare models on the same games with `paired_bootstrap`.
 
 ## Conventions
@@ -73,10 +74,10 @@ The site reads the database as the read-only `web_reader` role. Next.js here is 
 
 - `.github/workflows/daily.yml` runs the job, using the `production` environment secret `DATABASE_URL`. Validation failures still write predictions, then fail the run.
 - Prod's pg_cron triggers it through GitHub's API at 09:17 and 15:47 UTC, since GitHub starts scheduled runs late. It needs the Vault secret `github_dispatch_token` (fine-grained, this repo, Actions read/write; it expires). The workflow's own schedule (09:17, 13:17, 15:47, 19:17) is the backup. Check `job_runs.started_at` for when runs really started, and `net._http_response` for the dispatch calls.
-- `.github/workflows/scores.yml` runs `update-scores`, dispatched by pg_cron (`dispatch-scores`) every 10 minutes while a game is on or about to start. It updates known games only, stores no raw copy (about 0.5 GB a season otherwise) and never moves a final back to live; the daily job stays the source for raw responses and new games. Runs log to `job_runs` as job `scores`.
+- `.github/workflows/scores.yml` runs `update-scores`, dispatched by pg_cron (`dispatch-scores`) every 10 minutes while a game is on or about to start. When a game starts within 15 minutes it also saves the betting odds. For scores it updates known games only, stores no raw copy (about 0.5 GB a season otherwise) and never moves a final back to live; the daily job stays the source for raw responses and new games. Runs log to `job_runs` as job `scores`.
 - The website shows "Awaiting final" for a game not final 3.5 hours after puck drop.
 - GitHub pauses scheduled workflows after 60 days without a commit; re-enable from the Actions tab.
-- `/v1/partner-game/{CA|US}/now` returns in-game odds once a game starts; use `lastUpdatedUTC` to keep pre-game snapshots.
+- `/v1/partner-game/{CA|US}/now` returns in-game odds once a game starts, sometimes with a `lastUpdatedUTC` from before puck drop; use `fetched_at` to keep pre-game snapshots. It can still show the previous day's games at 15:47 UTC.
 
 ## Dev environment
 
@@ -85,4 +86,4 @@ The site reads the database as the read-only `web_reader` role. Next.js here is 
 
 ## Status
 
-Done: historical ingest and validation, Elo baseline (`reports/results.md`), live daily predictions, the website (Tonight, Track record, team pages). Still to build from the design: game page, team ratings table, About and glossary. Next: MoneyPuck benchmark capture, then logistic regression / gradient boosting (rest, back-to-backs, rolling xG share, starting goalies) as shadow models. Later: season and playoff simulator with daily Cup odds.
+Done: historical ingest and validation, Elo baseline (`reports/results.md`), live daily predictions, the website (Games, Track record, team pages), betting market benchmark. Still to build from the design: game page, team ratings table, About and glossary. Next: logistic regression / gradient boosting (rest, back-to-backs, rolling xG share, starting goalies) as shadow models. Later: season and playoff simulator with daily Cup odds.

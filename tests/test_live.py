@@ -6,7 +6,8 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from nhl_forecast.eval.freeze import MODELS, hyperparams
-from nhl_forecast.jobs.live import capture_odds, format_live_scores, predict_upcoming, score_live
+from nhl_forecast.ingest.odds import capture_odds, odds_due
+from nhl_forecast.jobs.live import format_live_scores, predict_upcoming, score_live
 from nhl_forecast.nhl_api.client import NhlClient
 
 pytestmark = pytest.mark.db
@@ -127,11 +128,35 @@ def test_scoring_uses_each_models_latest_pre_game_prediction(live):
     assert "vs primary" in format_live_scores(tuple(scores.values()))
 
 
+def test_market_is_a_benchmark_on_the_primarys_games_that_have_odds(live, monkeypatch):
+    insert_game(live, 2026020005, "4 hours", "FUT")
+    predict_upcoming(live, uuid4())
+    live.execute(
+        "update games set game_state = 'OFF', home_score = 2, away_score = 1,"
+        " last_period_type = 'REG' where game_id in (%s, 2026020005)",
+        (SOON,),
+    )
+    monkeypatch.setattr("nhl_forecast.jobs.live.load_market", lambda conn: {SOON: 0.8, FINAL: 0.9})
+    scores = {s.version: s for s in score_live(live)}
+
+    assert scores["elo-v1"].scores.games == 2
+    assert scores["market"].status == "benchmark"
+    assert scores["market"].scores.games == 1  # FINAL has odds but no official prediction
+    assert scores["market"].scores.log_loss == pytest.approx(-math.log(0.8))
+    assert scores["market"].versus_primary.mean_difference < 0
+
+
 def test_scoring_with_no_final_games(live):
     predict_upcoming(live, uuid4())
 
     assert score_live(live) == ()
     assert format_live_scores(()) == "no final games with live predictions yet"
+
+
+def test_odds_are_due_only_just_before_a_game_starts(live):
+    assert not odds_due(live)
+    insert_game(live, 2026020005, "10 minutes", "FUT")
+    assert odds_due(live)
 
 
 def test_odds_are_stored_and_a_failed_region_is_skipped(db):

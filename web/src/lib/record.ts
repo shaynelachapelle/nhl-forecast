@@ -51,7 +51,7 @@ const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 export async function getTrackRecord(): Promise<TrackRecord> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("live");
 
   const rows = await db()<Row[]>`
     select g.game_id, g.game_date::text as game_date, g.home_team_id, g.away_team_id,
